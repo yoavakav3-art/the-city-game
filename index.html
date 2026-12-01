@@ -3254,7 +3254,7 @@ $('shopTabs').addEventListener('click',e=>{const b=e.target.closest('button');if
 function sameC(a,b){return a&&b&&Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])<0.01;}
 function renderShop(){if(!SH)return;SHOPFN={};const t=SH.type;let html='',tabs='';
   $('shopT').textContent=SHOP_DEF[t].txt;
-  if(t==='food'){$('shopD').textContent='אוכל ממלא בריאות. מה תרצה?';FOOD.forEach(f=>html+=shopRow(f[0],f[1],'+'+f[3]+' בריאות',fmt(f[2]),()=>{if(P.hp>=100){note('אתה שבע','info');return;}if(spend(f[2],f[1])){P.hp=Math.min(100,P.hp+f[3]);note(f[1]+' — בתיאבון!','good');}}));}
+  if(t==='food'){$('shopD').textContent='אוכל ושתייה ממלאים רעב, צמא ובריאות. מה תרצה?';FOOD.forEach(f=>html+=shopRow(f[0],f[1],LIFEX.needTxt(f)+' · +'+f[3]+' ❤',fmt(f[2]),()=>{if(P.hp>=100&&LIFE.food>=97&&LIFE.water>=97){note('אתה שבע ולא צמא','info');return;}if(spend(f[2],f[1])){P.hp=Math.min(100,P.hp+f[3]);note(f[1]+' — בתיאבון!','good');}}));}
   else if(t==='market'){$('shopD').textContent=curW().type==='gun'?'יש לך נשק ביד. לחץ T ליד הקופה כדי לשדוד.':'מוצרים בסיסיים, פתוח 24 שעות.';
     MARKET.forEach(f=>html+=shopRow(f[0],f[1],f[3]?'+'+f[3]+' בריאות':'אולי היום זה היום',fmt(f[2]),()=>{if(!spend(f[2],f[1]))return;if(f[3])P.hp=Math.min(100,P.hp+f[3]);else{const r=R();const win=r<SCRATCH.odds[0]?SCRATCH.prize[0]:r<SCRATCH.odds[1]?SCRATCH.prize[1]:r<SCRATCH.odds[2]?SCRATCH.prize[2]:0;if(win)addMoney(win,'זכייה בכרטיס גירוד');else note('לא זכית הפעם','info');}}));}
   else if(t==='guns'){$('shopD').textContent='כלי נשק, תחמושת ושריון.';
@@ -3444,7 +3444,7 @@ function renderLegend(){const cats=[['market','🏪','מכולת 24/7'],['food',
 $('lgList').addEventListener('click',e=>{const l=e.target.closest('[data-c]');if(!l)return;const t=nearestOf(l.dataset.c);if(t){setWaypoint(t.x,t.z,t.label);BM.cx=t.x;BM.cz=t.z;}else note('אין עדיין','info');});
 
 // ================= DAY / NIGHT =================
-const SKYK=[[0,[.006,.01,.03],[.035,.035,.085]],[4.8,[.01,.018,.05],[.09,.06,.12]],[5.8,[.16,.13,.38],[.95,.46,.5]],[6.6,[.18,.28,.6],[1.0,.64,.4]],[8,[.1,.3,.82],[.46,.66,.92]],[16,[.1,.3,.82],[.5,.66,.9]],[17.3,[.2,.27,.64],[1.0,.66,.52]],[18.3,[.27,.15,.5],[1.0,.44,.46]],[19.1,[.2,.07,.34],[.82,.27,.55]],[20.1,[.05,.03,.14],[.24,.09,.3]],[21,[.006,.01,.03],[.035,.035,.085]],[24,[.006,.01,.03],[.035,.035,.085]]];
+const SKYK=[[0,[.006,.01,.03],[.12,.065,.09]],[4.8,[.01,.018,.05],[.09,.06,.12]],[5.8,[.16,.13,.38],[.95,.46,.5]],[6.6,[.18,.28,.6],[1.0,.64,.4]],[8,[.1,.3,.82],[.46,.66,.92]],[16,[.1,.3,.82],[.5,.66,.9]],[17.3,[.2,.27,.64],[1.0,.66,.52]],[18.3,[.27,.15,.5],[1.0,.44,.46]],[19.1,[.2,.07,.34],[.82,.27,.55]],[20.1,[.05,.03,.14],[.24,.09,.3]],[21,[.006,.01,.03],[.12,.065,.09]],[24,[.006,.01,.03],[.12,.065,.09]]];
 const _sd=new THREE.Vector3(),_ld=new THREE.Vector3();
 function dayNight(){const h=G.time;let a=SKYK[0],b=SKYK[1];for(let k=0;k<SKYK.length-1;k++)if(h>=SKYK[k][0]&&h<=SKYK[k+1][0]){a=SKYK[k];b=SKYK[k+1];break;}
   const t=(h-a[0])/((b[0]-a[0])||1);const top=a[1].map((v,i)=>lerp(v,b[1][i],t)),hor=a[2].map((v,i)=>lerp(v,b[2][i],t));
@@ -6745,8 +6745,62 @@ CHAT.qSend=function(id,i){ const r=SOC.R(id); SOC.msg(id,'p',CHAT._fix?CHAT._fix
 // ---------- loop ----------
 DATE.update=function(dt){ if(!G.started) return; DATE.tick(dt); DATE.followTick(); };
 
+
+// ================= FIXES round 3: drinks + hunger/thirst refill, phone numbers from anyone, New York nights =================
+// ---------- food & drink: more drinks, eating/drinking works even at full health ----------
+FOOD.push(['💧','בקבוק מים',2,2],['☕','קפה',4,4],['🧃','מיץ תפוזים',4,5]);
+Object.assign(FOODN,{'בקבוק מים':[0,52],'קפה':[3,28],'מיץ תפוזים':[6,40]});
+FOODN['קולה'][1]=40; // cola already gives +8 extra in spend()
+LIFEX.needTxt=f=>{ const n=FOODN[f[1]]; if(!n) return ''; const a=[]; if(n[0]>0) a.push('+'+n[0]+' 🍔'); if(n[1]+8>0) a.push('+'+(n[1]+8)+' 💧'); return a.join(' '); };
+// ---------- phone numbers from people on the street: they become real contacts ----------
+SOC.EXTRA=[];
+SOC.blankSt=a=>({aff:a||0,mood:'calm',moodT:0,met:true,num:false,dates:0,mem:[],last:-1,stage:0,partner:false});
+SOC.adopt=function(p){ if(p.res) return SOC.R(p.res); const fem=!!(p.L&&p.L.fem); const id='x'+Date.now().toString(36)+Math.floor(Math.random()*99);
+  const W=CHAT.who(p); const first=(p.nm||(fem?pick(NM_F):pick(NM_M))).split(' ')[0]; const sur=pick(['כהן','לוי','מזרחי','פרץ','ביטון','אברהם','פרידמן','אזולאי','דהן','שלום']);
+  const kinds=[['market','food','beach'],['gym','beach','food'],['food','park','beach'],['market','beach','gym']][Math.floor(Math.random()*4)];
+  const r={id,extra:true,nm:first+' '+sur,age:randi(22,38),fem,job:NPCL.fmt(W.job,fem),traits:[pick(['חברותי/ת','שקט/ה','מצחיק/ה','ישיר/ה','רגיש/ה'])].map(t=>NPCL.fmt(t,fem)),
+    likes:[pick(['ים','מוזיקה','כדורגל','אוכל טוב','סרטים','ריקודים']),pick(['קפה','טיולים','חדר כושר','שקיעות'])],dislikes:['שקרנים'],speech:'יומיומי, חם',story:'מישהו/י שהכרת ברחוב.',
+    datable:fem,lookL:JSON.parse(JSON.stringify(p.L||DEFAULT_LOOK)),sched:[[0,'home'],[randi(8,10),kinds[0]],[randi(15,17),kinds[1]],[randi(20,22),kinds[2]],[23,'home']],homeApt:randi(0,APTS.length-1)};
+  SOC.addExtra(r); const s=SOC.st(id); s.met=true; s.aff=Math.max(s.aff,22); s.num=true;
+  p.res=id; p.nm=r.nm; p.keep=true; r.ped=p; SOC.remember(id,'נפגשנו ברחוב ונתתי לך את המספר שלי');
+  setTimeout(()=>SOC.msg(id,'n',pick(['היי, זה '+first+' מהרחוב 🙂','זה '+first+'. שמור/שמרי את המספר 😉','היי! '+first+' פה.'])),2500); save(); return r; };
+SOC.addExtra=function(r){ if(SOC.byId[r.id]) return; SOC.ROSTER.push(r); SOC.byId[r.id]=r; SOC.EXTRA.push(r); if(SOC.data&&SOC.data.n&&!SOC.data.n[r.id]) SOC.data.n[r.id]=SOC.blankSt(0); };
+const _lookOf9=SOC.lookOf; SOC.lookOf=function(r){ if(r.lookL){ const L=JSON.parse(JSON.stringify(r.lookL)); L.fem=r.fem; return L; } return _lookOf9(r); };
+const _load9=SOC.load; SOC.load=function(sv){ const ex=(sv&&sv.social&&sv.social.extra)||[]; for(const r of ex) SOC.addExtra(Object.assign({},r)); _load9(sv);
+  for(const r of SOC.EXTRA) if(!SOC.data.n[r.id]) { SOC.data.n[r.id]=SOC.blankSt(20); SOC.data.n[r.id].num=true; } SOC.data.extra=SOC.EXTRA.map(r=>{ const o=Object.assign({},r); delete o.ped; return o; }); };
+const _st9=SOC.st; SOC.st=id=>{ const s=_st9(id); if(s) return s; if(SOC.byId[id]&&SOC.data&&SOC.data.n){ return SOC.data.n[id]=SOC.blankSt(0); } return s; };
+// keep the saved list in sync
+const _addExtra9=SOC.addExtra; SOC.addExtra=function(r){ _addExtra9(r); if(SOC.data) SOC.data.extra=SOC.EXTRA.map(x=>{ const o=Object.assign({},x); delete o.ped; return o; }); };
+// ready phrase "can I have your number" on a street person: if they agree they really give it
+const _reply9=CHAT.reply; CHAT.reply=function(p,ci,ei){ const E=CHAT.CATS[ci].L[ei]; const res=_reply9(p,ci,ei); if((E[3]||'')==='num'&&!p.res){ const good=/הנה|קח|תכתוב|תחפש|בטח|למה לא|רעיון טוב|סגור/.test(res.reply);
+    if(good&&p.alive&&p.kind!=='cop'&&!p.gang){ SOC.adopt(p); res.reply=res.reply.replace(/תחפש [^ ]+ בעיר/,'שמרתי לך בטלפון'); res.reply+=' 📱'; note('📱 '+(p.nm||'').split(' ')[0]+' נוסף/ה לאנשי הקשר','good'); } } return res; };
+// free text "תן לי את המספר שלך" on street people too
+const _freeSay9=freeSay; freeSay=function(txt){ const p=G.talkP; if(p&&!p.res&&/מספר|טלפון|אינסטגרם|נומבר/.test(txt||'')&&!CHAT.match(txt)){ const i=CHAT.CATS[1].L.findIndex(e=>e[0].includes('המספר')); if(i>=0) return _freeSay9(CHAT.CATS[1].L[i][0]); } return _freeSay9(txt); };
+// ---------- NEW YORK NIGHTS: billboards on the towers, red aviation lights, more taxis, brighter windows, city glow ----------
+const NYC={on:0};
+NYC.build=function(){ if(NYC.done) return; NYC.done=1; const T=COLS.filter(c=>c.h>=16&&c.h<160&&(c.x1-c.x0)>9&&(c.z1-c.z0)>9&&!c.tag).sort((a,b)=>b.h-a.h).slice(0,160);
+  // billboard atlas: invented brands, 8 ads
+  const AD=[['CITY COLA','#e8132b','#fff'],['SKYLINE','#111','#ffd200'],['NEON NIGHTS','#7a00ff','#00f0ff'],['LUXE','#000','#e8c26a'],['בירה קרה','#0b6cff','#fff'],['24/7 PIZZA','#ff7a00','#fff'],['ON AIR','#ff006e','#fff'],['THE CITY','#00c27a','#06222e']];
+  const tex=ctex(1024,512,g=>{ AD.forEach((a,i)=>{ const x=(i%4)*256, y=Math.floor(i/4)*256; g.fillStyle=a[1]; g.fillRect(x+4,y+4,248,248); g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=6; g.strokeRect(x+12,y+12,232,232);
+    g.fillStyle=a[2]; g.textAlign='center'; g.textBaseline='middle'; g.font='900 '+(a[0].length>8?34:46)+'px Heebo, Arial'; g.fillText(a[0],x+128,y+118); g.font='700 20px Heebo, Arial'; g.fillText(pick(['NOW OPEN','TONIGHT','NEW','★ ★ ★']),x+128,y+178); }); });
+  const pos=[],uv=[],idx=[]; const lp=[]; let n=0;
+  for(const c of T){ const cx=(c.x0+c.x1)/2, cz=(c.z0+c.z1)/2, w=Math.min(c.x1-c.x0,c.z1-c.z0); const side=Math.floor(Math.random()*4); const bw=Math.min(13,w*0.75), bh=bw*0.62, y=Math.max(4,c.h-bh-1.5-Math.random()*3);
+    let ax,az,nx,nz; if(side===0){ ax=cx; az=c.z1+0.15; nx=1; nz=0; } else if(side===1){ ax=cx; az=c.z0-0.15; nx=-1; nz=0; } else if(side===2){ ax=c.x1+0.15; az=cz; nx=0; nz=-1; } else { ax=c.x0-0.15; az=cz; nx=0; nz=1; }
+    const a=Math.floor(Math.random()*8), u0=(a%4)/4, v0=1-Math.floor(a/4)/2; const h2=bw/2;
+    pos.push(ax-nx*h2,y,az-nz*h2, ax+nx*h2,y,az+nz*h2, ax+nx*h2,y+bh,az+nz*h2, ax-nx*h2,y+bh,az-nz*h2); uv.push(u0,v0-0.5, u0+0.25,v0-0.5, u0+0.25,v0, u0,v0);
+    if(side===1||side===2) idx.push(n,n+2,n+1,n,n+3,n+2); else idx.push(n,n+1,n+2,n,n+2,n+3); n+=4;
+    lp.push([c.x0+0.6,c.h+0.4,c.z0+0.6],[c.x1-0.6,c.h+0.4,c.z1-0.6]); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx);
+  NYC.bmat=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false}); NYC.bill=new THREE.Mesh(g,NYC.bmat); scene.add(NYC.bill);
+  const lg=new THREE.BoxGeometry(0.5,0.5,0.5); NYC.lmat=new THREE.MeshBasicMaterial({color:0xff2020,toneMapped:false}); NYC.lights=new THREE.InstancedMesh(lg,NYC.lmat,lp.length); const m4=new THREE.Matrix4();
+  lp.forEach((q,i)=>{ m4.makeTranslation(q[0],q[1],q[2]); NYC.lights.setMatrixAt(i,m4); }); scene.add(NYC.lights); };
+NYC.update=function(dt){ if(!G.started) return; NYC.build(); const nt=VIS.night||0; NYC.on=nt;
+  const b=0.35+nt*1.25; NYC.bmat.color.setRGB(b,b,b); const blink=nt>0.25&&(G.clock%1.6)<0.8; NYC.lights.visible=blink;
+  for(const m of NIGHTMATS) if(!m._sign) { m.emissiveIntensity=nt*2.35; if(!m._nyc){ m._nyc=1; m.emissive.setRGB(1,0.88,0.66); } } };
+const _tt9=trafficType; trafficType=function(){ const nt=VIS.night||0; if(nt>0.4&&Math.random()<0.3*nt) return 'taxi'; return _tt9(); };
+
 // ================= HOOKS =================
-function g7Update(dt){g8Update(dt);g10Update(dt);combatUpdate(dt);workoutUpdate(dt);GYM.update(dt);CUT.update(dt);HOME.update(dt);SOC.update(dt);VIS.update(dt);SLEEP.update(dt);LIFEX.update(dt);DATE.update(dt);BODY.tick(dt);courtsUpdate(dt);fisherLife(dt);gymLife();mallLife(dt);
+function g7Update(dt){g8Update(dt);g10Update(dt);combatUpdate(dt);workoutUpdate(dt);GYM.update(dt);CUT.update(dt);HOME.update(dt);SOC.update(dt);VIS.update(dt);SLEEP.update(dt);LIFEX.update(dt);DATE.update(dt);NYC.update(dt);BODY.tick(dt);courtsUpdate(dt);fisherLife(dt);gymLife();mallLife(dt);
   if(P.reN||P.atkN||(P.dodgeU!==undefined&&P.dodgeU<1)){if(P.kbx&&P.reN){pushOut(P,0.35,P.y);}}
 }
 function ballAI(p,dt){const c=p.court;if(!c||!c.ball){p.state='walk';p.pr=null;return;}if(p.shootT>0){p.shootT-=dt;p.pose='shootball';p.spd=0;return;}
